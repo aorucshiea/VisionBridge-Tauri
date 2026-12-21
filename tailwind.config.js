@@ -117,8 +117,8 @@ export default {
         },
       },
       borderRadius: {
-        card: '14px',
-        field: '9px',
+        card: '16px',
+        field: '10px',
       },
       boxShadow: {
         /* Warm-tinted, layered — reads as depth rather than a grey smear. */

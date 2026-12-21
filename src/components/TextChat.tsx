@@ -33,12 +33,20 @@ const TextChat: React.FC<{
     setMessages(next)
     setInput('')
     setSending(true)
+    const excerpt = (s: string, n: number) => {
+      const x = String(s || '').replace(/\s+/g, ' ').trim()
+      return x.length > n ? `${x.slice(0, n)}…` : x
+    }
+    const actBase = { kind: 'text-chat' as const, title: t('chat'), detail: t('textMode') }
+    window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'start', input: excerpt(text, 160), at: Date.now() })
     try {
       const reply = await window.ipcRenderer.chatWithAI(
         next.map(m => ({ role: m.role, content: m.content })))
       setMessages([...next, { role: 'assistant', content: reply }])
+      window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'done', input: excerpt(text, 160), result: excerpt(reply, 500), at: Date.now() })
     } catch (error: any) {
       setMessages([...next, { role: 'assistant', content: `Error: ${error?.message || error}` }])
+      window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'error', input: excerpt(text, 160), detail: String(error?.message || error), at: Date.now() })
     } finally {
       setSending(false)
     }

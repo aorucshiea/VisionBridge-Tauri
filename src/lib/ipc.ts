@@ -26,7 +26,7 @@ import {
 } from './ai'
 import { wireOf } from './providers'
 import { callChatTools } from './ai'
-import type { SavedConfiguration } from '../types'
+import type { SavedConfiguration, XvActivity, EngineStatus, EngineProgress, EngineRunningInfo } from '../types'
 import { harness } from '../harness'
 
 // ---------------------------------------------------------------------------
@@ -169,6 +169,8 @@ async function saveSettings(settings: any): Promise<{ success: boolean; error?: 
   try {
     settingsCache = settings
     await invoke('save_settings', { settings })
+    // Let the other windows (XiaoV, result card) pick up changes live.
+    try { void emit('settings-changed', settings) } catch { /* event bus unavailable */ }
     return { success: true }
   } catch (e: any) {
     return { success: false, error: String(e?.message || e) }
@@ -365,24 +367,36 @@ async function runSelectionAction(payload: { action: string; text: string; x: nu
 
   const settings = settingsCache || (await getSettings())
   const working = settings?.language === 'en' ? 'Translating...' : '翻译中...'
+  const zh = (settings?.language || 'zh') !== 'en'
+  const custom = action !== 'translate' && action !== 'explain'
+    ? (settings.toolbarActions || []).find((a: any) => a.id === action)
+    : null
+  const actionLabel = action === 'explain'
+    ? (zh ? '解释' : 'Explain')
+    : custom?.label || (zh ? '翻译' : 'Translate')
+  const emitActivity = (a: XvActivity) => { try { void emit('xv-activity', a) } catch { /* best effort */ } }
+  const excerpt = (s: string, n: number) => {
+    const t = String(s || '').replace(/\s+/g, ' ').trim()
+    return t.length > n ? `${t.slice(0, n)}…` : t
+  }
   try {
     await invoke('show_result', { x: x + 12, y: y + 12, content: working, processing: true })
+    emitActivity({ kind: 'selection', stage: 'start', title: actionLabel, detail: zh ? '划词翻译' : 'Selection translate', input: excerpt(text, 160), at: Date.now() })
 
     let prompt: string
     if (action === 'explain') {
       prompt = `${settings.llmExplainPrompt}\n\n${text}`
     } else {
-      const custom = action !== 'translate'
-        ? (settings.toolbarActions || []).find((a: any) => a.id === action)
-        : null
       const template = custom?.prompt?.trim() ? String(custom.prompt) : settings.llmTranslatePrompt
       prompt = template.includes('{input}') ? template.replace('{input}', text) : `${template}\n\n${text}`
     }
 
     const result = await callAI(resolveTextRunner(settings).config, { prompt })
     await invoke('show_result', { x: x + 12, y: y + 12, content: result })
+    emitActivity({ kind: 'selection', stage: 'done', title: actionLabel, detail: zh ? '划词翻译' : 'Selection translate', input: excerpt(text, 160), result: excerpt(result, 500), at: Date.now() })
   } catch (error: any) {
     await invoke('show_result', { x: x + 12, y: y + 12, content: `Error: ${error?.message || error}` }).catch(() => {})
+    emitActivity({ kind: 'selection', stage: 'error', title: actionLabel, detail: String(error?.message || error), input: excerpt(text, 160), at: Date.now() })
   }
 }
 
@@ -414,6 +428,13 @@ const api = {
   onSelectionText: (cb: (payload: { text: string; actions: Array<{ id: string; label: string }> }) => void) =>
     subscribe('selection-text', cb),
   onAppendScreenshot: (cb: (data: any) => void) => subscribe('append-screenshot', cb),
+  /** Live activity feed for the XiaoV companion (emitted by the main window). */
+  onXvActivity: (cb: (payload: XvActivity) => void) => subscribe('xv-activity', cb),
+  /** Settings changed in another window (keeps XiaoV's companion toggle in sync). */
+  onSettingsChanged: (cb: (settings: any) => void) => subscribe('settings-changed', cb),
+  emitXvActivity: (payload: XvActivity) => {
+    try { void emit('xv-activity', payload) } catch { /* best effort */ }
+  },
 
   selectionToolbarAction: (action: string) => invoke('selection_toolbar_action', { action }),
 
@@ -428,7 +449,7 @@ const api = {
 
   // ---- screenshot / windows ---------------------------------------------
   captureScreen: () => invoke<string>('capture_screen'),
-  openXiaoV: () => invoke<void>('open_xiao_v'),
+  openXiaoV: (hidden?: boolean) => invoke<void>('open_xiao_v', { hidden: hidden === true }),
   sendProcessScreenshot: (data: { region: any; action: string }) => {
     void invoke('process_screenshot', { region: data.region, action: data.action })
   },
@@ -490,6 +511,22 @@ const api = {
   getSavedConfigurations: () => invoke<SavedConfiguration[]>('get_saved_configurations'),
   deleteConfiguration: (id: string) =>
     invoke<{ success: boolean }>('delete_configuration', { id }),
+
+  // ---- local model engine (llama.cpp) ------------------------------------
+  engineStatus: () => invoke<EngineStatus>('engine_status'),
+  engineDownloadRuntime: () => invoke<void>('engine_download_runtime'),
+  engineDownloadModel: (args: {
+    id: string; name: string; kind: string; filename: string; urls: string[]; size?: number
+    mmprojFilename?: string; mmprojUrls?: string[]; mmprojSize?: number
+  }) => invoke<void>('engine_download_model', { args }),
+  engineCancelDownload: () => invoke<void>('engine_cancel_download'),
+  engineStart: (args: { modelFile: string; mmproj?: string; port?: number; ctxSize?: number }) =>
+    invoke<EngineRunningInfo>('engine_start', args),
+  engineStop: () => invoke<{ ok: boolean }>('engine_stop'),
+  engineDeleteModel: (file: string) => invoke<void>('engine_delete_model', { file }),
+  engineOpenDir: () => invoke<void>('engine_open_dir'),
+  engineLogTail: (lines?: number) => invoke<string>('engine_log_tail', { lines: lines ?? 20 }),
+  onEngineProgress: (cb: (payload: EngineProgress) => void) => subscribe('engine-progress', cb),
 
   // ---- window controls ---------------------------------------------------
   minimizeWindow: () => getCurrentWindow().minimize(),

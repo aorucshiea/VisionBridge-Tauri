@@ -11,6 +11,7 @@
 #![recursion_limit = "512"]
 
 mod capture;
+mod engine;
 mod settings;
 mod winmod;
 
@@ -563,10 +564,15 @@ async fn selection_toolbar_action(app: AppHandle, state: tauri::State<'_, Ctx>, 
 /// 小V — the persistent system-assistant window. Idempotent: first call
 /// builds it, later calls show + focus the existing one.
 #[tauri::command]
-async fn open_xiao_v(app: AppHandle) -> Result<(), String> {
+async fn open_xiao_v(app: AppHandle, hidden: Option<bool>) -> Result<(), String> {
+    let hidden = hidden.unwrap_or(false);
     if let Some(w) = app.get_webview_window(XIAO_V) {
-        let _ = w.show();
-        let _ = w.set_focus();
+        // `hidden = true` only ensures the companion webview exists (so it can
+        // listen for activity) without popping the window to the front.
+        if !hidden {
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
         return Ok(());
     }
     WebviewWindowBuilder::new(&app, XIAO_V, url_for(XIAO_V))
@@ -577,7 +583,7 @@ async fn open_xiao_v(app: AppHandle) -> Result<(), String> {
         .decorations(false)
         .transparent(false)
         .resizable(true)
-        .visible(true)
+        .visible(!hidden)
         .build()
         .map_err(|e| e.to_string())?;
     Ok(())
@@ -1111,6 +1117,7 @@ fn main() {
             settings: Mutex::new(initial.clone()),
             mask_target: Mutex::new("main".into()),
         })
+        .manage(engine::EngineState::default())
         .invoke_handler(tauri::generate_handler![
             frontend_report,
             get_settings,
@@ -1132,6 +1139,15 @@ fn main() {
             save_configuration,
             get_saved_configurations,
             delete_configuration,
+            engine::engine_status,
+            engine::engine_download_runtime,
+            engine::engine_download_model,
+            engine::engine_cancel_download,
+            engine::engine_start,
+            engine::engine_stop,
+            engine::engine_delete_model,
+            engine::engine_open_dir,
+            engine::engine_log_tail,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -1285,6 +1301,13 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Vision Bridge");
+        .build(tauri::generate_context!())
+        .expect("error while building Vision Bridge")
+        .run(|app_handle, event| {
+            // Never leave llama-server running as an orphan after we quit.
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app_handle.state::<engine::EngineState>().stop_running();
+            }
+        });
 }

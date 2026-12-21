@@ -1,6 +1,7 @@
 import React from 'react'
+import { Check, Bot } from 'lucide-react'
 import type { ThemeConfig, ThemeName } from '../../types'
-import { themes } from '../../theme/themes'
+import { themes, tint } from '../../theme/themes'
 import type { TFunc } from './ui'
 
 interface AppearanceSectionProps {
@@ -10,8 +11,9 @@ interface AppearanceSectionProps {
     closeAction: 'tray' | 'quit'
     theme: string
     language: string
+    xvCompanion: boolean
   }
-  onPatch: (patch: Partial<{ enableTextSelection: boolean; selectionTrigger: 'auto' | 'hotkey'; closeAction: 'tray' | 'quit'; theme: ThemeName; language: 'zh' | 'en' }>) => void
+  onPatch: (patch: Partial<{ enableTextSelection: boolean; selectionTrigger: 'auto' | 'hotkey'; closeAction: 'tray' | 'quit'; theme: ThemeName; language: 'zh' | 'en'; xvCompanion: boolean }>) => void
   theme: ThemeConfig
   t: TFunc
 }
@@ -46,25 +48,36 @@ function ThemeSwatch({ active, palette, label, onClick }: {
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="group relative flex flex-col gap-2 p-2.5 rounded-[11px] border text-left transition-[border-color,transform] duration-base ease-out-quart active:scale-[0.98]"
+      className="group relative flex flex-col gap-2 p-2 rounded-[13px] border text-left lift active:scale-[0.98]"
       style={{
         backgroundColor: palette.background,
         borderColor: active ? palette.primary : palette.border,
-        boxShadow: active ? `0 0 0 1px ${palette.primary}` : undefined,
+        boxShadow: active ? `0 0 0 1px ${palette.primary}, 0 8px 18px -12px ${palette.primary}88` : undefined,
       }}
     >
+      {active && (
+        <span
+          aria-hidden
+          className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center"
+          style={{ backgroundColor: palette.primary, color: palette.onPrimary, boxShadow: `0 0 0 2px ${palette.background}` }}
+        >
+          <Check size={10} strokeWidth={3} />
+        </span>
+      )}
       <span
         aria-hidden
-        className="block w-full h-7 rounded-md overflow-hidden border"
-        style={{ backgroundColor: palette.card, borderColor: palette.border }}
+        className="block w-full h-8 rounded-[8px] overflow-hidden border relative"
+        style={{ backgroundColor: palette.card, borderColor: palette.hairline }}
       >
-        <span className="flex items-end gap-1 h-full px-2 pb-1.5">
-          <span className="h-1.5 rounded-full" style={{ width: '42%', backgroundColor: palette.text, opacity: 0.75 }} />
-          <span className="h-1.5 rounded-full flex-1" style={{ backgroundColor: palette.textMuted, opacity: 0.5 }} />
-          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: palette.primary }} />
+        <span className="absolute inset-x-0 top-0 h-1/2" style={{ background: `linear-gradient(135deg, ${palette.primary}28, transparent)` }} />
+        <span className="relative flex items-end gap-1 h-full px-2 pb-1.5">
+          <span className="h-1.5 rounded-full" style={{ width: '38%', backgroundColor: palette.text, opacity: 0.78 }} />
+          <span className="h-1.5 rounded-full flex-1" style={{ backgroundColor: palette.textMuted, opacity: 0.45 }} />
+          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: palette.primary, boxShadow: `0 0 0 1.5px ${palette.background}` }} />
         </span>
       </span>
-      <span className="text-[11px] font-semibold leading-none" style={{ color: palette.text }}>
+      <span className="flex items-center gap-1.5 text-[11px] font-semibold leading-none" style={{ color: palette.text }}>
+        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: palette.primary }} />
         {label}
       </span>
     </button>
@@ -82,6 +95,24 @@ const AppearanceSection: React.FC<AppearanceSectionProps> = ({ settings, onPatch
       <h2 className="eyebrow" style={{ color: theme.textSecondary }}>{t('appearance')}</h2>
 
       <div className="rounded-card border divide-y" style={{ backgroundColor: theme.card, borderColor: theme.hairline }}>
+        {/* XiaoV live companion — watches captures / selections / chats and chimes in. */}
+        <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold flex items-center gap-2" style={{ color: theme.text }}>
+              <span className="w-5 h-5 rounded-[6px] shrink-0 flex items-center justify-center" style={{ backgroundColor: tint(theme.accent, theme.card, 0.15), color: theme.accent }}>
+                <Bot size={12} />
+              </span>
+              {t('xvCompanion')}
+            </p>
+            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: theme.textMuted }}>{t('xvCompanionDesc')}</p>
+          </div>
+          <Toggle
+            on={settings.xvCompanion !== false}
+            onToggle={() => onPatch({ xvCompanion: !(settings.xvCompanion !== false) })}
+            theme={theme}
+          />
+        </div>
+
         {/* Behaviour */}
         <div className="flex items-center justify-between gap-4 px-4 py-3.5">
           <div className="min-w-0">

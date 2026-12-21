@@ -171,7 +171,7 @@ const ResultView: React.FC = () => {
     const raf = window.requestAnimationFrame(() => {
       const body = bodyRef.current
       if (!body) return
-      const natural = 36 + body.scrollHeight // title bar (h-9) + content
+      const natural = 40 + body.scrollHeight // title bar (h-10) + content
       const maxH = Math.min(Math.round((window.screen?.height || 1080) * 0.7), 640)
       ipc.resizeResult(Math.max(200, Math.min(natural + 2, maxH))).catch(() => {})
     })
@@ -315,6 +315,13 @@ const ResultView: React.FC = () => {
     const newMessages = [...messages, { role: 'user' as const, content: userMessage, images }]
     setMessages(newMessages)
 
+    const brief = (s: string, n: number) => {
+      const x = String(s || '').replace(/\s+/g, ' ').trim()
+      return x.length > n ? `${x.slice(0, n)}…` : x
+    }
+    const actBase = { kind: 'text-chat' as const, title: t('chat'), detail: t('chat') }
+    window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'start', input: brief(userMessage, 160), at: Date.now() })
+
     // Conversation record: created on the first exchange when the user opted
     // into 保存历史, then extended on every further exchange.
     const sessions = harness().sessions
@@ -383,11 +390,13 @@ const ResultView: React.FC = () => {
         response = { content: await window.ipcRenderer.chatWithAI(newMessages.map(m => ({ role: m.role, content: m.content })), images), reasoning: '' }
       }
       setMessages([...newMessages, { role: 'assistant', content: response.content, reasoning: response.reasoning || undefined }])
+      window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'done', input: brief(userMessage, 160), result: brief(response.content, 500), at: Date.now() })
       if (saveAsHistory && sessionIdRef.current) {
         try { sessions.appendAssistantMessage(sessionIdRef.current, response.content, response.reasoning) } catch { /* ignore */ }
       }
     } catch (error: any) {
       setMessages([...newMessages, { role: 'assistant', content: `Error: ${error.message}` }])
+      window.ipcRenderer.emitXvActivity?.({ ...actBase, stage: 'error', input: brief(userMessage, 160), detail: String(error?.message || error), at: Date.now() })
       if (saveAsHistory && sessionIdRef.current) {
         try { sessions.appendAssistantMessage(sessionIdRef.current, `Error: ${error.message}`) } catch { /* ignore */ }
       }
@@ -426,21 +435,23 @@ const ResultView: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 flex flex-col glass rounded-[14px] overflow-hidden animate-pop"
+      className="fixed inset-0 flex flex-col glass rounded-[18px] overflow-hidden animate-pop"
       style={{
         ...vars,
         color: theme.text,
-        boxShadow: '0 1px 0 rgba(255,255,255,0.35) inset, 0 10px 24px -8px rgba(0,0,0,0.28), 0 32px 64px -28px rgba(0,0,0,0.4)',
+        boxShadow: '0 1px 0 rgba(255,255,255,0.4) inset, 0 12px 28px -10px rgba(0,0,0,0.26), 0 36px 72px -30px rgba(0,0,0,0.42)',
       }}
     >
       {/* Draggable title bar (Electron: -webkit-app-region; Tauri: data-tauri-drag-region) */}
       <div
         data-tauri-drag-region
-        className="h-9 shrink-0 flex items-center gap-2 pl-2.5 pr-1.5 select-none drag cursor-move"
-        style={{ borderBottom: `1px solid ${theme.hairline}` }}
+        className="h-10 shrink-0 flex items-center gap-2 pl-3 pr-1.5 select-none drag cursor-move"
+        style={{ borderBottom: `1px solid ${theme.hairline}`, backgroundImage: `linear-gradient(180deg, ${tint(theme.primary, theme.card, 0.05)}, transparent)` }}
       >
-        <Mark color={theme.primary} />
-        <span data-tauri-drag-region className="eyebrow truncate" style={{ color: theme.textSecondary }}>
+        <span className="flex items-center gap-1.5 px-1.5 h-6 rounded-[8px]" style={{ backgroundColor: tint(theme.primary, theme.card, 0.1) }}>
+          <Mark color={theme.primary} />
+        </span>
+        <span data-tauri-drag-region className="text-[11px] font-bold tracking-[0.04em] truncate" style={{ color: theme.textSecondary }}>
           {t('title')}
         </span>
 
@@ -638,12 +649,16 @@ const ResultView: React.FC = () => {
           </div>
         ) : isProcessing ? (
           <div className="h-full flex flex-col justify-center gap-3 px-4">
-            <div className="h-1.5 rounded-full sweep-track" style={{ backgroundColor: tint(theme.text, theme.card, 0.07) }} />
-            <p className="text-[11.5px] text-center" style={{ color: theme.textMuted }}>{t('analyzing')}</p>
+            <div className="space-y-2">
+              <div className="h-2.5 rounded-full sweep-track" style={{ width: '86%', backgroundColor: tint(theme.text, theme.card, 0.07) }} />
+              <div className="h-2.5 rounded-full sweep-track" style={{ width: '64%', backgroundColor: tint(theme.text, theme.card, 0.07) }} />
+              <div className="h-2.5 rounded-full sweep-track" style={{ width: '42%', backgroundColor: tint(theme.text, theme.card, 0.07) }} />
+            </div>
+            <p className="text-[11.5px] text-center font-medium" style={{ color: theme.textMuted }}>{t('analyzing')}</p>
           </div>
         ) : (
           <div
-            className="px-3.5 py-3 text-[13px] leading-[1.72] break-words selection:bg-primary-200/60"
+            className="px-4 py-3.5 text-[13px] leading-[1.75] break-words selection:bg-primary-200/60"
             style={{ color: theme.text }}
           >
             {reasoning.trim() !== '' && (
@@ -688,8 +703,12 @@ const ResultView: React.FC = () => {
           onClick={enterChatFromResult}
           title={t('askFollowup')}
           aria-label={t('askFollowup')}
-          className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 h-8 pl-2.5 pr-3 rounded-full text-[11.5px] font-medium transition-[transform,filter] duration-fast ease-out-quart hover:brightness-105 active:scale-[0.96] no-drag"
-          style={{ backgroundColor: theme.primary, color: theme.onPrimary, boxShadow: `0 6px 18px -6px ${theme.primary}aa` }}
+          className="lift absolute bottom-3 right-3 z-10 flex items-center gap-1.5 h-8 pl-2.5 pr-3.5 rounded-full text-[11.5px] font-semibold hover:brightness-105 active:scale-[0.96] no-drag"
+          style={{
+            backgroundImage: `linear-gradient(135deg, ${theme.primary} 0%, ${theme.primary}e6 100%)`,
+            color: theme.onPrimary,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.25), 0 8px 20px -8px ${theme.primary}cc`,
+          }}
         >
           <MessageSquare size={13} />
           {t('askFollowup')}

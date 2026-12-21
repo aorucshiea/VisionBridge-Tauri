@@ -44,15 +44,18 @@ const SelectionToolbar: React.FC = () => {
 
   return (
     <div
-      className="w-full h-full flex items-center gap-1 px-2 select-none animate-pop no-drag"
+      className="w-full h-full flex items-center gap-1 px-1.5 select-none animate-pop no-drag"
       style={{
-        background: theme.card,
+        background: theme.glassBg,
+        backdropFilter: 'blur(24px) saturate(185%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(185%)',
         border: `1px solid ${theme.glassBorder}`,
-        borderRadius: 11,
-        boxShadow: '0 6px 18px -6px rgba(0,0,0,0.3), 0 2px 6px rgba(0,0,0,0.16)',
+        borderRadius: 14,
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 24px -8px rgba(0,0,0,0.34), 0 2px 8px rgba(0,0,0,0.14)',
       }}
     >
-      <svg width={15} height={15} viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
+      <span className="w-6 h-6 ml-0.5 rounded-[8px] shrink-0 flex items-center justify-center" style={{ backgroundColor: tint(theme.primary, theme.card, 0.14) }}>
+      <svg width={14} height={14} viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
         <rect x="1.5" y="1.5" width="25" height="25" rx="7.5" fill={theme.primary} fillOpacity="0.16" />
         <g stroke={theme.primary} strokeWidth="2.4" strokeLinecap="round">
           <path d="M7.6 11.2V9.3a1.7 1.7 0 0 1 1.7-1.7h1.9" />
@@ -62,8 +65,9 @@ const SelectionToolbar: React.FC = () => {
         </g>
         <rect x="10.2" y="13.05" width="7.6" height="1.9" rx="0.95" fill={theme.primary} />
       </svg>
+      </span>
 
-      <div className="flex-1 min-w-0 flex items-center gap-1">
+      <div className="flex-1 min-w-0 flex items-center gap-1 pl-0.5">
         {actions.map((a, i) => (
           <button
             key={a.id}
@@ -71,22 +75,24 @@ const SelectionToolbar: React.FC = () => {
             onClick={() => act(a.id)}
             disabled={!hasText}
             title={a.label}
-            className={'flex-1 min-w-0 h-8 flex items-center justify-center rounded-[8px] text-[12px] font-semibold truncate transition-[filter,transform,background-color] duration-fast ease-out-quart hover:brightness-[1.06] active:scale-[0.97] disabled:opacity-45 ' + (i === 0 ? 'px-2' : 'px-1.5')}
+            className={'lift flex-1 min-w-0 h-8 flex items-center justify-center rounded-[9px] text-[12px] font-semibold truncate hover:brightness-[1.05] active:scale-[0.97] disabled:opacity-45 ' + (i === 0 ? 'px-2' : 'px-1.5')}
             style={i === 0
-              ? { backgroundColor: theme.primary, color: theme.onPrimary }
-              : { backgroundColor: tint(theme.text, theme.card, 0.05), color: theme.text }}
+              ? { backgroundImage: `linear-gradient(135deg, ${theme.primary} 0%, ${theme.primary}e6 100%)`, color: theme.onPrimary, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 10px -4px ${theme.primary}aa` }
+              : { backgroundColor: tint(theme.text, theme.card, 0.06), color: theme.text }}
           >
             <span className="truncate">{a.label}</span>
           </button>
         ))}
       </div>
 
+      <span aria-hidden className="w-px h-4 shrink-0" style={{ backgroundColor: theme.border }} />
+
       <button
         type="button"
         onClick={() => window.ipcRenderer.selectionToolbarAction('dismiss')}
         aria-label="关闭"
         title="关闭"
-        className="w-6 h-6 shrink-0 flex items-center justify-center rounded-[8px] transition-[background-color,color] duration-fast ease-out-quart"
+        className="w-7 h-7 shrink-0 flex items-center justify-center rounded-[9px] transition-[background-color,color] duration-fast ease-out-quart"
         style={{ color: theme.textSecondary }}
         onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = tint(theme.text, theme.card, 0.08) }}
         onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}

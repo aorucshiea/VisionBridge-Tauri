@@ -107,6 +107,10 @@ export interface AppSettings {
   soulPrompt: string
   /** Explicit brain model for 小V; null = follow the settings fallback chain. */
   xvModelConfig: { provider: string; apiKey: string; baseUrl: string; model: string } | null
+  /** Companion mode: while on, XiaoV sees screenshots / selections / chats as they happen and chimes in. */
+  xvCompanion: boolean
+  /** Optional custom storage folder for the local model engine (empty = auto: D:\VisionBridge-Engine when available). */
+  engineDir: string
 
   theme: ThemeName
   language: Language
@@ -188,6 +192,70 @@ export interface ThemeConfig {
   glassBorder: string
   /** Backdrop colour behind the capture selection. */
   overlay: string
+}
+
+/** One live activity broadcast from the main window to the XiaoV companion. */
+export interface XvActivity {
+  kind: 'capture' | 'selection' | 'text-chat'
+  stage: 'start' | 'done' | 'error'
+  /** Short action name, e.g. 翻译 / 解释 / 对话 */
+  title: string
+  /** Extra context (mode, region size, model, ...) */
+  detail?: string
+  /** Input excerpt (selected text / typed message). */
+  input?: string
+  /** Result excerpt (translation / reply) — omitted for errors. */
+  result?: string
+  at: number
+}
+
+/** Downloaded GGUF model listed by the local engine. */
+export interface EngineModelInfo {
+  file: string
+  name: string
+  kind: 'vision' | 'text' | string
+  size: number
+  mmproj: string | null
+  source?: string
+  downloadedAt?: number
+}
+
+export interface EngineRunningInfo {
+  pid: number
+  port: number
+  model: string
+  modelFile: string
+  mmprojFile?: string | null
+  startedAt: number
+  alias: string
+  baseUrl: string
+}
+
+export interface EngineStatus {
+  root: string
+  modelsDir: string
+  serverExe: string | null
+  runtime: {
+    installed: boolean
+    tag?: string | null
+    asset?: string | null
+    installedAt?: number | null
+  }
+  running: EngineRunningInfo | null
+  defaultPort: number
+  models: EngineModelInfo[]
+}
+
+/** Progress payload emitted by the Rust engine manager. */
+export interface EngineProgress {
+  task: 'runtime' | 'model'
+  id: string
+  stage: 'connecting' | 'downloading' | 'extracting' | 'done' | 'error' | 'cancelled'
+  filename?: string
+  downloaded?: number
+  total?: number
+  percent?: number
+  message?: string
 }
 
 export interface TestConfig {

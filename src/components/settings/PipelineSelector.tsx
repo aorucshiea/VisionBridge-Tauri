@@ -69,8 +69,8 @@ const PipelineSelector: React.FC<{
       <div
         role="tablist"
         aria-label={t('basicModes')}
-        className="grid grid-cols-2 gap-1 p-1 rounded-[11px] border"
-        style={{ backgroundColor: theme.inputBg, borderColor: theme.inputBorder }}
+        className="grid grid-cols-2 gap-1 p-1 rounded-[13px] border"
+        style={{ backgroundColor: tint(theme.text, theme.card, 0.04), borderColor: theme.hairline }}
       >
         {MODES.map(m => {
           const selected = mode === m.mode
@@ -80,12 +80,11 @@ const PipelineSelector: React.FC<{
               role="tab"
               aria-selected={selected}
               onClick={() => onSelect(m.mode)}
-              className="flex items-center justify-center gap-1.5 py-2 rounded-[8px] text-[11px] font-semibold tracking-wide border transition-[background-color,border-color,color,transform] duration-base ease-out-quart active:scale-[0.98]"
+              className="lift flex items-center justify-center gap-1.5 py-2 rounded-[10px] text-[11px] font-semibold tracking-wide active:scale-[0.98]"
               style={{
                 color: selected ? theme.primary : theme.textSecondary,
-                backgroundColor: selected ? tint(theme.primary, theme.card, 0.08) : 'transparent',
-                borderColor: selected ? tint(theme.primary, theme.card, 0.3) : 'transparent',
-                boxShadow: selected ? `0 1px 2px ${theme.hairline}` : undefined,
+                backgroundColor: selected ? theme.card : 'transparent',
+                boxShadow: selected ? `0 1px 2px rgba(0,0,0,0.08), inset 0 0 0 1px ${theme.primary}2b` : undefined,
               }}
             >
               {m.icon}

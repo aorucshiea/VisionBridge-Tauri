@@ -16,6 +16,9 @@ tauri-plugin-http = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 png = "0.17"
+# Local model engine: streamed downloads of the llama.cpp runtime + GGUF models.
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [profile.release]
 # The whole point of this port: a small binary. Optimise hard.

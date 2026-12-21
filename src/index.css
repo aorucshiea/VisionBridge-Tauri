@@ -23,8 +23,8 @@
   --dur-base: 240ms;
   --dur-slow: 380ms;
 
-  --radius-card: 14px;
-  --radius-field: 9px;
+  --radius-card: 16px;
+  --radius-field: 10px;
 }
 
 @layer base {
@@ -74,10 +74,37 @@ body {
    content (the capture overlay toolbar, the floating result card).
 --------------------------------------------------------------------------- */
 .glass {
-  background-color: var(--glass-bg, rgba(251, 250, 248, 0.72));
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  background-color: var(--glass-bg, rgba(251, 250, 248, 0.76));
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
   border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.55));
+}
+
+/* Soft ambient wash for page bodies: two quiet glows derived from the theme,
+   an editorial "paper under daylight" feel instead of a flat fill. */
+.ambient-pane {
+  background-image:
+    radial-gradient(115% 75% at 50% -12%, var(--ambient-a, transparent) 0%, transparent 62%),
+    radial-gradient(80% 60% at 100% 108%, var(--ambient-b, transparent) 0%, transparent 64%);
+}
+
+/* Fine dot matrix used behind the capture illustration. */
+.dotgrid {
+  background-image: radial-gradient(var(--dot-color, rgba(120, 110, 95, 0.16)) 1px, transparent 1.15px);
+  background-size: 12px 12px;
+  background-position: -1px -1px;
+}
+
+/* Micro-interaction for pills, tiles and cards. */
+.lift {
+  transition: transform var(--dur-fast) var(--ease-out-quart),
+    box-shadow var(--dur-fast) var(--ease-out-quart),
+    background-color var(--dur-fast) var(--ease-out-quart),
+    border-color var(--dur-fast) var(--ease-out-quart),
+    filter var(--dur-fast) var(--ease-out-quart);
+}
+.lift:active {
+  transform: scale(0.985);
 }
 
 /* Solid fallback when the OS/browser asks for less transparency. */

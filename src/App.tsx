@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Settings as SettingsIcon, ScanLine, MessageSquare, Save, Check, Minus, Square, X as CloseIcon, Cpu, Workflow, SlidersHorizontal, FolderOpen, History, Boxes, Bot } from 'lucide-react'
+import { Settings as SettingsIcon, ScanLine, MessageSquare, Save, Check, Minus, Square, X as CloseIcon, Cpu, Workflow, SlidersHorizontal, FolderOpen, History, Boxes, Bot, HardDrive } from 'lucide-react'
 import ScreenshotMask from './components/ScreenshotMask'
 import ResultView from './components/ResultView'
 import TextChat from './components/TextChat'
@@ -16,6 +16,7 @@ import SystemMapSection from './components/settings/SystemMapSection'
 import XiaoVView from './components/XiaoVView'
 import AppearanceSection from './components/settings/AppearanceSection'
 import ToolbarActionsSection from './components/settings/ToolbarActionsSection'
+import EngineSection from './components/settings/EngineSection'
 import { translations, type TranslationDict } from './i18n'
 import { themes, tint } from './theme/themes'
 import { DEFAULT_SETTINGS } from './lib/defaults'
@@ -73,10 +74,11 @@ const SECTION_KEYS: Record<SectionType, Record<keyof SectionModel, keyof AppSett
   llm2: { provider: 'llm2Provider', baseUrl: 'llm2BaseUrl', model: 'llm2Model', apiKey: 'llm2ApiKey', translatePrompt: 'llm2TranslatePrompt', explainPrompt: 'llm2ExplainPrompt', jsonPrompt: 'vlm2JsonPrompt' },
 }
 
-type SettingsSectionId = 'model' | 'pipeline' | 'general' | 'config' | 'records' | 'system'
+type SettingsSectionId = 'model' | 'engine' | 'pipeline' | 'general' | 'config' | 'records' | 'system'
 
-const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; icon: ReactNode; labelKey: 'sectionModel' | 'sectionPipeline' | 'sectionGeneral' | 'sectionConfig' | 'sectionRecords' | 'sectionSystem' }> = [
+const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; icon: ReactNode; labelKey: 'sectionModel' | 'sectionEngine' | 'sectionPipeline' | 'sectionGeneral' | 'sectionConfig' | 'sectionRecords' | 'sectionSystem' }> = [
   { id: 'model', icon: <Cpu size={17} />, labelKey: 'sectionModel' },
+  { id: 'engine', icon: <HardDrive size={17} />, labelKey: 'sectionEngine' },
   { id: 'pipeline', icon: <Workflow size={17} />, labelKey: 'sectionPipeline' },
   { id: 'general', icon: <SlidersHorizontal size={17} />, labelKey: 'sectionGeneral' },
   { id: 'config', icon: <FolderOpen size={17} />, labelKey: 'sectionConfig' },
@@ -190,7 +192,17 @@ function App() {
       }
     }).catch(() => { /* transient — the save button still works */ })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.enableTextSelection, settings.selectionTrigger, settings.closeAction, windowType])
+  }, [settings.enableTextSelection, settings.selectionTrigger, settings.closeAction, settings.xvCompanion, windowType])
+
+  // Re-enabling the companion after it was off: make sure its (hidden) webview
+  // exists again so activity starts flowing right away.
+  useEffect(() => {
+    if (!settingsLoadedRef.current || windowType !== 'main') return
+    if (settings.xvCompanion !== false) {
+      try { window.ipcRenderer.openXiaoV?.(true) } catch { /* optional */ }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.xvCompanion, windowType])
 
   // Toolbar button edits persist with a short debounce — typing a prompt
   // fires many changes, so the write is throttled instead of per keystroke.
@@ -221,6 +233,12 @@ function App() {
       window.ipcRenderer.getSettings().then((res) => {
         if (res) setSettings(prev => ({ ...prev, ...res }))
         settingsLoadedRef.current = true
+        // Companion mode: make sure the hidden XiaoV webview exists so it can
+        // watch captures / selections / chats from the start. The user can
+        // still turn it off in Settings → General (or open the window).
+        if (windowType === 'main' && res?.xvCompanion !== false) {
+          try { window.ipcRenderer.openXiaoV?.(true) } catch { /* optional */ }
+        }
       }).catch((err) => {
         console.error('Failed to load settings:', err)
       })
@@ -273,6 +291,16 @@ function App() {
       }
 
       const { task, promptOverride, label: actionLabel } = resolveAction(actionId, settings)
+      const excerpt = (s: string, n: number) => {
+        const x = String(s || '').replace(/\s+/g, ' ').trim()
+        return x.length > n ? `${x.slice(0, n)}…` : x
+      }
+      const activityBase = {
+        kind: 'capture' as const,
+        title: actionLabel,
+        detail: `${modeLabel(settings, t)} · ${Math.round(region.width)}×${Math.round(region.height)}`,
+      }
+      window.ipcRenderer.emitXvActivity?.({ ...activityBase, stage: 'start', at: Date.now() })
       const sessions = startHarness().sessions
       const record = sessions.startSession({
         type: 'capture',
@@ -293,6 +321,7 @@ function App() {
         onDelta: (d) => { try { window.ipcRenderer.streamResultDelta?.(d) } catch { /* ignore */ } },
       })
       sessions.appendAssistantMessage(record.id, result, resultReasoning)
+      window.ipcRenderer.emitXvActivity?.({ ...activityBase, stage: 'done', result: excerpt(result, 500), at: Date.now() })
 
       if (!abortController.signal.aborted) {
         window.ipcRenderer.showResult({ x: region.x + region.width + 10, y: region.y, content: result })
@@ -309,6 +338,7 @@ function App() {
         if (recordId) {
           try { startHarness().sessions.appendAssistantMessage(recordId, `Error: ${error.message}`) } catch { /* ignore */ }
         }
+        window.ipcRenderer.emitXvActivity?.({ kind: 'capture', stage: 'error', title: t('screenshot'), detail: String(error?.message || error), at: Date.now() })
         window.ipcRenderer.showResult({ x: region.x + region.width + 10, y: region.y, content: `Error: ${error.message}` })
       }
     } finally {
@@ -567,6 +597,9 @@ function App() {
     '--glass-border': currentTheme.glassBorder,
     '--glass-solid': currentTheme.card,
     '--sweep-color': currentTheme.primary,
+    '--ambient-a': `${currentTheme.primary}26`,
+    '--ambient-b': `${currentTheme.accent}1f`,
+    '--dot-color': `${currentTheme.textMuted}55`,
   } as CSSProperties
 
   const textMode = settings.mode === 'TEXT'
@@ -584,22 +617,28 @@ function App() {
       {/* Title bar                                                          */}
       {/* ------------------------------------------------------------------ */}
       <header
-        className="h-12 shrink-0 flex items-center gap-2 pl-3 pr-1.5 border-b drag"
-        style={{ backgroundColor: currentTheme.card, borderColor: currentTheme.hairline }}
+        className="relative h-[52px] shrink-0 flex items-center gap-2.5 pl-3.5 pr-2 border-b drag"
+        style={{
+          backgroundColor: currentTheme.card,
+          borderColor: currentTheme.hairline,
+          backgroundImage: `linear-gradient(180deg, ${currentTheme.card} 0%, ${tint(currentTheme.primary, currentTheme.card, 0.03)} 100%)`,
+        }}
       >
-        <div className="flex items-center gap-2 shrink-0">
-          <CaptureMark color={currentTheme.primary} size={24} />
-          <span className="text-[13px] font-bold tracking-tight" style={{ color: currentTheme.text }}>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="shrink-0 flex items-center" style={{ filter: `drop-shadow(0 2px 5px ${currentTheme.primary}33)` }}>
+            <CaptureMark color={currentTheme.primary} size={28} />
+          </span>
+          <span className="text-[13.5px] font-bold tracking-[-0.015em] whitespace-nowrap" style={{ color: currentTheme.text }}>
             {t('title')}
           </span>
         </div>
 
-        {/* Tab switcher — sits next to the mark, away from the window buttons */}
+        {/* Segmented navigation — capture / settings / XiaoV in one quiet rail */}
         <div
           role="tablist"
           aria-label={t('settings')}
-          className="no-drag ml-2 flex gap-0.5 p-0.5 rounded-[10px] border"
-          style={{ backgroundColor: currentTheme.inputBg, borderColor: currentTheme.inputBorder }}
+          className="no-drag ml-1 flex items-center gap-0.5 p-[3px] rounded-[12px]"
+          style={{ backgroundColor: tint(currentTheme.text, currentTheme.card, 0.045), boxShadow: `inset 0 0 0 1px ${currentTheme.hairline}` }}
         >
           {tabs.map(tab => {
             const selected = activeTab === tab.id
@@ -610,14 +649,14 @@ function App() {
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
                 title={tab.label}
-                className="flex items-center gap-1.5 h-7 px-2.5 rounded-[8px] text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-base ease-out-quart active:scale-[0.98]"
+                className="lift flex items-center gap-1.5 h-7 px-2.5 rounded-[9px] text-[11px] font-semibold whitespace-nowrap active:scale-[0.97]"
                 style={{
                   backgroundColor: selected ? currentTheme.card : 'transparent',
-                  color: selected ? currentTheme.primary : currentTheme.textSecondary,
-                  boxShadow: selected ? `0 1px 2px ${currentTheme.hairline}` : undefined,
+                  color: selected ? currentTheme.text : currentTheme.textSecondary,
+                  boxShadow: selected ? `0 1px 2px rgba(0,0,0,0.10), 0 0 0 1px ${currentTheme.hairline}` : undefined,
                 }}
               >
-                {tab.icon}
+                <span className="inline-flex" style={{ color: selected ? currentTheme.primary : 'inherit' }}>{tab.icon}</span>
                 <span>{tab.label}</span>
               </button>
             )
@@ -627,7 +666,7 @@ function App() {
             aria-selected={false}
             onClick={() => { try { window.ipcRenderer.openXiaoV?.() } catch { /* ignore */ } }}
             title={settings?.assistantName || '小V'}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded-[8px] text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-base ease-out-quart active:scale-[0.98]"
+            className="lift flex items-center gap-1.5 h-7 px-2.5 rounded-[9px] text-[11px] font-semibold whitespace-nowrap active:scale-[0.97]"
             style={{ backgroundColor: 'transparent', color: currentTheme.accent }}
           >
             <Bot size={13} />
@@ -641,7 +680,7 @@ function App() {
           <button
             onClick={() => window.ipcRenderer.minimizeWindow()}
             aria-label="Minimize"
-            className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors duration-fast ease-out-quart hover:brightness-95"
+            className="lift w-8 h-8 flex items-center justify-center rounded-[9px]"
             style={{ color: currentTheme.textSecondary }}
             onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = tint(currentTheme.text, currentTheme.card, 0.07) }}
             onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
@@ -651,7 +690,7 @@ function App() {
           <button
             onClick={() => window.ipcRenderer.maximizeWindow()}
             aria-label="Maximize"
-            className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors duration-fast ease-out-quart"
+            className="lift w-8 h-8 flex items-center justify-center rounded-[9px]"
             style={{ color: currentTheme.textSecondary }}
             onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = tint(currentTheme.text, currentTheme.card, 0.07) }}
             onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
@@ -661,9 +700,9 @@ function App() {
           <button
             onClick={() => window.ipcRenderer.closeWindow()}
             aria-label="Close"
-            className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors duration-fast ease-out-quart"
+            className="lift w-8 h-8 flex items-center justify-center rounded-[9px]"
             style={{ color: currentTheme.textSecondary }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = tint(currentTheme.danger, currentTheme.card, 0.12); e.currentTarget.style.color = currentTheme.danger }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = tint(currentTheme.danger, currentTheme.card, 0.14); e.currentTarget.style.color = currentTheme.danger }}
             onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = currentTheme.textSecondary }}
           >
             <CloseIcon size={14} />
@@ -680,49 +719,111 @@ function App() {
       >
         {activeTab === 'translate' ? (
           textMode ? (
-            <div className="h-full flex flex-col px-4 pt-3 pb-3 animate-rise">
+            <div className="h-full flex flex-col px-4 pt-4 pb-3 animate-rise ambient-pane">
               <TextChat theme={currentTheme} t={t} />
             </div>
           ) : (
-          <div className="h-full min-h-[320px] flex flex-col items-center justify-center px-7 animate-rise">
-            <div
-              className="w-full max-w-[268px] flex flex-col items-center text-center"
-            >
-              <CaptureMark color={currentTheme.primary} size={58} />
-
-              <h2 className="mt-5 text-[17px] font-bold tracking-tight" style={{ color: currentTheme.text }}>
-                {t('ready')}
-              </h2>
-              <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: currentTheme.textSecondary }}>
-                {t('captureFrameHint')}
-              </p>
-
-              <div className="mt-3 flex items-center gap-1.5 text-[11px]" style={{ color: currentTheme.textMuted }}>
-                <span>{t('hotkeyLabel')}</span>
-                <span className="kbd">Alt</span>
-                <span>+</span>
-                <span className="kbd">A</span>
-              </div>
-
-              <button
-                onClick={() => window.ipcRenderer.openMask()}
-                className="mt-7 w-full h-11 rounded-[11px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-[transform,box-shadow,filter] duration-base ease-out-quart hover:brightness-[1.06] active:scale-[0.98]"
+          <div className="h-full min-h-[340px] flex flex-col items-center justify-center px-5 py-4 animate-rise ambient-pane">
+            <div className="w-full max-w-[318px]">
+              {/* Capture panel */}
+              <div
+                className="relative rounded-[20px] border overflow-hidden"
                 style={{
-                  backgroundColor: currentTheme.primary,
-                  color: currentTheme.onPrimary,
-                  boxShadow: `0 6px 20px -6px ${currentTheme.primary}bb`,
+                  backgroundColor: currentTheme.card,
+                  borderColor: currentTheme.hairline,
+                  boxShadow: `0 18px 44px -26px ${currentTheme.text}66, 0 2px 8px -4px rgba(0,0,0,0.10)`,
                 }}
               >
-                <ScanLine size={16} />
-                {t('startCapture')}
-              </button>
+                <div aria-hidden className="absolute inset-x-0 top-0 h-[3px]"
+                  style={{ backgroundImage: `linear-gradient(90deg, ${currentTheme.primary}, ${currentTheme.accent})`, opacity: 0.9 }} />
 
-              <div className="mt-6 w-full pt-4 border-t" style={{ borderColor: currentTheme.hairline }}>
-                <p className="eyebrow mb-1.5" style={{ color: currentTheme.textMuted }}>{t('pipeline')}</p>
-                <p className="text-[12px] font-semibold" style={{ color: currentTheme.text }}>{pipelineLabel}</p>
-                <p className="mt-1 text-[11px] leading-relaxed truncate" style={{ color: currentTheme.textSecondary }} title={activeModel}>
-                  {activeModel || '—'}
-                </p>
+                <div className="px-4 pt-5 pb-4 flex flex-col items-center text-center">
+                  {/* readiness pill */}
+                  <span
+                    className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[10.5px] font-semibold"
+                    style={{ backgroundColor: `${currentTheme.success}14`, color: currentTheme.success, boxShadow: `inset 0 0 0 1px ${currentTheme.success}2e` }}
+                  >
+                    <span className="relative flex w-1.5 h-1.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ backgroundColor: currentTheme.success }} />
+                      <span className="relative inline-flex rounded-full w-1.5 h-1.5" style={{ backgroundColor: currentTheme.success }} />
+                    </span>
+                    {t('ready')}
+                  </span>
+
+                  <h2 className="mt-3 text-[19px] leading-[1.22] font-bold tracking-[-0.025em]" style={{ color: currentTheme.text }}>
+                    {t('heroHeadline')}
+                  </h2>
+                  <p className="mt-1.5 text-[11.5px] leading-relaxed max-w-[244px]" style={{ color: currentTheme.textSecondary }}>
+                    {t('heroSubline')}
+                  </p>
+
+                  {/* capture stage */}
+                  <div
+                    className="dotgrid relative mt-4 w-full h-[108px] rounded-[16px] overflow-hidden"
+                    style={{ border: `1px solid ${currentTheme.hairline}`, backgroundColor: tint(currentTheme.primary, currentTheme.card, 0.055) }}
+                  >
+                    {([
+                      { top: 8, left: 8, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderTopLeftRadius: 5 },
+                      { top: 8, right: 8, borderTopWidth: 1.5, borderRightWidth: 1.5, borderTopRightRadius: 5 },
+                      { bottom: 8, left: 8, borderBottomWidth: 1.5, borderLeftWidth: 1.5, borderBottomLeftRadius: 5 },
+                      { bottom: 8, right: 8, borderBottomWidth: 1.5, borderRightWidth: 1.5, borderBottomRightRadius: 5 },
+                    ] as const).map((pos, i) => (
+                      <span key={i} aria-hidden className="absolute w-3.5 h-3.5"
+                        style={{ borderStyle: 'solid', borderColor: `${currentTheme.primary}88`, borderWidth: 0, ...pos }} />
+                    ))}
+
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span aria-hidden className="absolute w-[126px] h-[126px] rounded-full" style={{ border: `1px solid ${currentTheme.primary}14` }} />
+                      <span aria-hidden className="absolute w-[84px] h-[84px] rounded-full" style={{ border: `1px dashed ${currentTheme.primary}33` }} />
+                      <div
+                        className="relative w-12 h-12 rounded-[15px] flex items-center justify-center"
+                        style={{ backgroundColor: currentTheme.card, boxShadow: `0 8px 20px -8px ${currentTheme.primary}66, inset 0 0 0 1px ${currentTheme.hairline}` }}
+                      >
+                        <CaptureMark color={currentTheme.primary} size={30} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* primary action */}
+                  <button
+                    onClick={() => window.ipcRenderer.openMask()}
+                    className="lift relative mt-4 w-full h-11 rounded-[13px] text-[13px] font-bold flex items-center justify-center gap-2 hover:brightness-[1.06] active:scale-[0.985]"
+                    style={{
+                      backgroundImage: `linear-gradient(135deg, ${currentTheme.primary} 0%, ${currentTheme.primary}e6 100%)`,
+                      color: currentTheme.onPrimary,
+                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.25), 0 10px 22px -10px ${currentTheme.primary}d9`,
+                    }}
+                  >
+                    <ScanLine size={16} />
+                    {t('startCapture')}
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-75" aria-hidden>
+                      <span className="px-1.5 py-[3px] rounded-[5px] text-[9.5px] font-mono leading-none" style={{ backgroundColor: `${currentTheme.onPrimary}1f`, boxShadow: `inset 0 0 0 1px ${currentTheme.onPrimary}33` }}>Alt</span>
+                      <span className="px-1.5 py-[3px] rounded-[5px] text-[9.5px] font-mono leading-none" style={{ backgroundColor: `${currentTheme.onPrimary}1f`, boxShadow: `inset 0 0 0 1px ${currentTheme.onPrimary}33` }}>A</span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* pipeline bento */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="rounded-[14px] border px-3 py-2.5 flex items-center gap-2.5" style={{ backgroundColor: `${currentTheme.card}cc`, borderColor: currentTheme.hairline }}>
+                  <span className="w-[30px] h-[30px] rounded-[9px] shrink-0 flex items-center justify-center" style={{ backgroundColor: tint(currentTheme.primary, currentTheme.card, 0.1), color: currentTheme.primary }}>
+                    <Workflow size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="eyebrow text-[9.5px] leading-none" style={{ color: currentTheme.textMuted }}>{t('pipeline')}</p>
+                    <p className="mt-1 text-[11.5px] font-semibold leading-tight truncate" style={{ color: currentTheme.text }}>{pipelineLabel}</p>
+                  </div>
+                </div>
+                <div className="rounded-[14px] border px-3 py-2.5 flex items-center gap-2.5" style={{ backgroundColor: `${currentTheme.card}cc`, borderColor: currentTheme.hairline }}>
+                  <span className="w-[30px] h-[30px] rounded-[9px] shrink-0 flex items-center justify-center" style={{ backgroundColor: tint(currentTheme.accent, currentTheme.card, 0.12), color: currentTheme.accent }}>
+                    <Cpu size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="eyebrow text-[9.5px] leading-none" style={{ color: currentTheme.textMuted }}>{t('statusModel')}</p>
+                    <p className="mt-1 text-[11.5px] font-semibold leading-tight truncate font-mono" title={activeModel} style={{ color: currentTheme.text }}>{activeModel || '—'}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -733,8 +834,8 @@ function App() {
                 VS Code style): one visible level of categories, no long hunt. */}
             <nav
               aria-label={t('settings')}
-              className="w-[92px] shrink-0 border-r px-2.5 py-4 space-y-1"
-              style={{ borderColor: currentTheme.hairline, backgroundColor: currentTheme.inputBg }}
+              className="w-[98px] shrink-0 border-r px-2.5 py-4 space-y-1.5"
+              style={{ borderColor: currentTheme.hairline, backgroundColor: tint(currentTheme.text, currentTheme.background, 0.028) }}
             >
               {SETTINGS_SECTIONS.map(s => {
                 const selected = settingsSection === s.id
@@ -744,13 +845,15 @@ function App() {
                     type="button"
                     aria-current={selected ? 'page' : undefined}
                     onClick={() => setSettingsSection(s.id)}
-                    className="w-full flex flex-col items-center gap-1.5 px-1.5 py-2.5 rounded-[10px] transition-[background-color,color] duration-base ease-out-quart active:scale-[0.98]"
+                    className="lift relative w-full flex flex-col items-center gap-1.5 px-1.5 py-2.5 rounded-[12px] active:scale-[0.97]"
                     style={{
-                      backgroundColor: selected ? currentTheme.card : 'transparent',
+                      backgroundColor: selected ? tint(currentTheme.primary, currentTheme.card, 0.1) : 'transparent',
                       color: selected ? currentTheme.primary : currentTheme.textSecondary,
-                      boxShadow: selected ? `0 1px 2px ${currentTheme.hairline}` : undefined,
+                      boxShadow: selected ? `inset 0 0 0 1px ${currentTheme.primary}24` : undefined,
                     }}
                   >
+                    <span aria-hidden className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full transition-opacity duration-base"
+                      style={{ backgroundColor: currentTheme.primary, opacity: selected ? 1 : 0 }} />
                     {s.icon}
                     <span className="text-[10.5px] font-semibold leading-none">{t(s.labelKey)}</span>
                   </button>
@@ -758,7 +861,7 @@ function App() {
               })}
             </nav>
 
-            <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar px-4 py-4 space-y-5">
+            <div className="ambient-pane flex-1 min-w-0 overflow-y-auto custom-scrollbar px-4 py-5 space-y-5">
               {settingsSection === 'model' && (
                 <>
                   <PipelineSelector
@@ -807,6 +910,15 @@ function App() {
                     </div>
                   )}
                 </>
+              )}
+
+              {settingsSection === 'engine' && (
+                <EngineSection
+                  settings={settings}
+                  onPatch={(patch) => setSettings(prev => ({ ...prev, ...patch }))}
+                  theme={currentTheme}
+                  t={t}
+                />
               )}
 
               {settingsSection === 'pipeline' && (
@@ -896,7 +1008,11 @@ function App() {
       {/* ------------------------------------------------------------------ */}
       <footer
         className="relative h-11 shrink-0 flex items-center gap-3 px-3.5 border-t"
-        style={{ backgroundColor: currentTheme.card, borderColor: currentTheme.hairline }}
+        style={{
+          backgroundColor: currentTheme.card,
+          borderColor: currentTheme.hairline,
+          backgroundImage: `linear-gradient(0deg, ${tint(currentTheme.primary, currentTheme.card, 0.03)} 0%, ${currentTheme.card} 100%)`,
+        }}
       >
         {notice && (
           <div
@@ -915,7 +1031,10 @@ function App() {
           <span
             aria-hidden
             className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{ backgroundColor: saveStatus === 'saved' ? currentTheme.success : tint(currentTheme.text, currentTheme.card, 0.28) }}
+            style={{
+              backgroundColor: saveStatus === 'saved' ? currentTheme.success : currentTheme.textMuted,
+              boxShadow: `0 0 0 3px ${saveStatus === 'saved' ? currentTheme.success : currentTheme.textMuted}1f`,
+            }}
           />
           <span className="shrink-0">{t('statusPipeline')}</span>
           <span className="font-semibold" style={{ color: currentTheme.textSecondary }}>{pipelineLabel}</span>
@@ -929,10 +1048,11 @@ function App() {
           <button
             onClick={handleSaveSettings}
             disabled={saveStatus !== 'idle'}
-            className="h-7 px-3.5 rounded-[9px] text-[11px] font-semibold flex items-center gap-1.5 transition-[transform,filter] duration-fast ease-out-quart hover:brightness-[1.06] active:scale-[0.97] disabled:cursor-default"
+            className="lift h-7 px-3.5 rounded-[9px] text-[11px] font-semibold flex items-center gap-1.5 hover:brightness-[1.06] active:scale-[0.97] disabled:cursor-default"
             style={{
               backgroundColor: saveStatus === 'saved' ? currentTheme.success : currentTheme.primary,
               color: currentTheme.onPrimary,
+              boxShadow: `inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 10px -4px ${currentTheme.primary}99`,
             }}
           >
             {saveStatus === 'saving' ? (

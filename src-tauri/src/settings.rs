@@ -32,6 +32,8 @@ fn defaults() -> Value {
         "mode": "VLM",
         "assistantName": "小V",
         "xvModelConfig": null,
+        "xvCompanion": true,
+        "engineDir": "",
         "soulPrompt": "称呼我为小V。我说话简洁直接、乐于动手：能调用工具解决的事就直接去做，不空谈。",
         "ocrProvider": "ollama",
         "ocrApiKey": "",

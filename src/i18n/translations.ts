@@ -167,6 +167,65 @@ export interface TranslationDict {
   xvMemoryPlaceholder: string
   xvPlaceholder: string
   xvAgentOn: string
+  xvModel: string
+  xvModelAuto: string
+  xvModelCustom: string
+  xvModelPick: string
+  xvModelAutoHint: string
+  xvCompanion: string
+  xvCompanionDesc: string
+  xvCompanionOn: string
+  xvCompanionOff: string
+  xvCompanionTag: string
+  xvCompanionThinking: string
+  xvActivitySelection: string
+  xvNotes: string
+  xvNotesEmpty: string
+  xvNoteSaved: string
+  xvNoteClear: string
+  xvNoteTerm: string
+  xvNoteKnowledge: string
+  xvNoteSummary: string
+  xvNoteReminder: string
+  xvNoteTodo: string
+  xvNotesReview: string
+  sectionEngine: string
+  engineTitle: string
+  engineSubtitle: string
+  engineRuntime: string
+  engineRuntimeDesc: string
+  engineInstalled: string
+  engineNotInstalled: string
+  engineInstallRuntime: string
+  engineReinstallRuntime: string
+  engineExtracting: string
+  engineRunning: string
+  engineStarting: string
+  engineStopped: string
+  engineStop: string
+  engineStartUse: string
+  engineStart: string
+  engineModels: string
+  engineRecommended: string
+  engineCatalogDesc: string
+  engineDownload: string
+  engineDownloaded: string
+  engineDelete: string
+  engineCancel: string
+  engineApplyVision: string
+  engineApplyText: string
+  engineApplied: string
+  engineOpenDir: string
+  engineStorage: string
+  engineNeedRuntime: string
+  engineTagVision: string
+  engineTagText: string
+  engineTagRecommended: string
+  engineNoModels: string
+  engineLocalModels: string
+  engineLoadHint: string
+  engineStartFailed: string
+  engineLogs: string
   appearance: string
   theme: string
   language: string
@@ -195,6 +254,8 @@ export interface TranslationDict {
   statusModel: string
   hotkeyLabel: string
   captureFrameHint: string
+  heroHeadline: string
+  heroSubline: string
   copied: string
   copyFailed: string
   ollamaLocal: string
@@ -457,6 +518,65 @@ export const translations: Record<'zh' | 'en', TranslationDict> = {
     xvMemoryPlaceholder: '添加一条记忆…',
     xvPlaceholder: '让小V 做点什么…',
     xvAgentOn: 'Agent 模式',
+    xvModel: '模型',
+    xvModelAuto: '自动',
+    xvModelCustom: '自定义',
+    xvModelPick: '选择模型',
+    xvModelAutoHint: '自动使用主配置里的默认模型；也可以切到自定义，单独为小V指定模型。',
+    xvCompanion: '小V 实时陪伴',
+    xvCompanionDesc: '截图、划词、对话时，小V 在旁边实时看着并主动搭话；关闭后保持安静',
+    xvCompanionOn: '实时陪伴中',
+    xvCompanionOff: '实时陪伴已关闭',
+    xvCompanionTag: '伙伴搭话',
+    xvCompanionThinking: '小V 正看着呢…',
+    xvActivitySelection: '划词',
+    xvNotes: '小V 手记',
+    xvNotesEmpty: '暂无手记。小V 在陪伴时会把它觉得值得留存的内容整理到这里。',
+    xvNoteSaved: '已记入手记',
+    xvNoteClear: '清空',
+    xvNoteTerm: '术语',
+    xvNoteKnowledge: '知识',
+    xvNoteSummary: '小结',
+    xvNoteReminder: '提醒',
+    xvNoteTodo: '待办',
+    xvNotesReview: '让小V 回顾手记',
+    sectionEngine: '引擎',
+    engineTitle: '本地模型引擎',
+    engineSubtitle: '下载 llama.cpp 运行库和 GGUF 模型，在本机直接运行，无需另装 Ollama 或 LM Studio',
+    engineRuntime: '引擎运行库',
+    engineRuntimeDesc: '来自 llama.cpp 官方发布的 Windows CPU 版（约 26 MB），下载后自动解压',
+    engineInstalled: '已安装',
+    engineNotInstalled: '未安装',
+    engineInstallRuntime: '下载运行库',
+    engineReinstallRuntime: '重新安装',
+    engineExtracting: '解压中…',
+    engineRunning: '运行中',
+    engineStarting: '正在加载模型…',
+    engineStopped: '未启动',
+    engineStop: '停止引擎',
+    engineStartUse: '启动并使用',
+    engineStart: '启动',
+    engineModels: '模型库',
+    engineRecommended: '推荐模型',
+    engineCatalogDesc: '下载完成后点「启动并使用」，会自动把地址和模型名填入设置；视觉模型用于截图翻译，文字模型用于小V 与文字对话',
+    engineDownload: '下载',
+    engineDownloaded: '已下载',
+    engineDelete: '删除',
+    engineCancel: '取消',
+    engineApplyVision: '设为截图翻译模型',
+    engineApplyText: '设为小V / 对话模型',
+    engineApplied: '已写入模型配置，可以直接使用',
+    engineOpenDir: '打开模型目录',
+    engineStorage: '存储位置',
+    engineNeedRuntime: '请先下载引擎运行库（约 26 MB）',
+    engineTagVision: '视觉',
+    engineTagText: '文字',
+    engineTagRecommended: '推荐',
+    engineNoModels: '还没有下载模型，从下面挑一个开始吧',
+    engineLocalModels: '已下载模型',
+    engineLoadHint: '首次加载模型可能需要几十秒，请稍候…',
+    engineStartFailed: '模型启动失败',
+    engineLogs: '查看日志',
     appearance: '外观设置',
     theme: '主题',
     language: '语言',
@@ -485,6 +605,8 @@ export const translations: Record<'zh' | 'en', TranslationDict> = {
     statusModel: '模型',
     hotkeyLabel: '快捷键',
     captureFrameHint: '拖动框选要理解的区域',
+    heroHeadline: '截屏即译，所见即懂',
+    heroSubline: '框选屏幕任意区域，AI 即时翻译与解读',
     copied: '已复制',
     copyFailed: '复制失败',
     ollamaLocal: 'Ollama (本地)',
@@ -745,6 +867,65 @@ export const translations: Record<'zh' | 'en', TranslationDict> = {
     xvMemoryPlaceholder: 'Add a memory…',
     xvPlaceholder: 'Ask XiaoV to do something…',
     xvAgentOn: 'Agent mode',
+    xvModel: 'Model',
+    xvModelAuto: 'Auto',
+    xvModelCustom: 'Custom',
+    xvModelPick: 'Pick model',
+    xvModelAutoHint: 'Uses the default model from your main config. Switch to Custom to pick a dedicated model for XiaoV.',
+    xvCompanion: 'XiaoV live companion',
+    xvCompanionDesc: 'While you capture, translate or chat, XiaoV watches along and chimes in. Turn off to keep XiaoV quiet.',
+    xvCompanionOn: 'Companion on',
+    xvCompanionOff: 'Companion off',
+    xvCompanionTag: 'Companion',
+    xvCompanionThinking: 'XiaoV is watching…',
+    xvActivitySelection: 'Selection',
+    xvNotes: 'XiaoV notes',
+    xvNotesEmpty: 'No notes yet. While watching along, XiaoV files anything worth keeping right here.',
+    xvNoteSaved: 'Saved to notes',
+    xvNoteClear: 'Clear',
+    xvNoteTerm: 'Term',
+    xvNoteKnowledge: 'Note',
+    xvNoteSummary: 'Summary',
+    xvNoteReminder: 'Reminder',
+    xvNoteTodo: 'To-do',
+    xvNotesReview: 'Ask XiaoV to review',
+    sectionEngine: 'Engine',
+    engineTitle: 'Local model engine',
+    engineSubtitle: 'Download the llama.cpp runtime and GGUF models to run locally — no Ollama or LM Studio needed',
+    engineRuntime: 'Engine runtime',
+    engineRuntimeDesc: 'Official llama.cpp Windows CPU build (~26 MB), extracted automatically after download',
+    engineInstalled: 'Installed',
+    engineNotInstalled: 'Not installed',
+    engineInstallRuntime: 'Download runtime',
+    engineReinstallRuntime: 'Reinstall',
+    engineExtracting: 'Extracting…',
+    engineRunning: 'Running',
+    engineStarting: 'Loading model…',
+    engineStopped: 'Stopped',
+    engineStop: 'Stop engine',
+    engineStartUse: 'Start & use',
+    engineStart: 'Start',
+    engineModels: 'Model library',
+    engineRecommended: 'Recommended models',
+    engineCatalogDesc: 'After downloading, hit "Start & use" — the endpoint and model name are filled in automatically. Vision models power screenshot translation; text models power XiaoV and chat',
+    engineDownload: 'Download',
+    engineDownloaded: 'Downloaded',
+    engineDelete: 'Delete',
+    engineCancel: 'Cancel',
+    engineApplyVision: 'Use for screenshot translation',
+    engineApplyText: 'Use for XiaoV / chat',
+    engineApplied: 'Applied to model settings — ready to use',
+    engineOpenDir: 'Open model folder',
+    engineStorage: 'Storage',
+    engineNeedRuntime: 'Download the engine runtime first (~26 MB)',
+    engineTagVision: 'Vision',
+    engineTagText: 'Text',
+    engineTagRecommended: 'Recommended',
+    engineNoModels: 'No models yet — pick one below to get started',
+    engineLocalModels: 'Downloaded models',
+    engineLoadHint: 'The first load can take a while, please wait…',
+    engineStartFailed: 'Failed to start the model',
+    engineLogs: 'View log',
     appearance: 'Appearance',
     theme: 'Theme',
     language: 'Language',
@@ -773,6 +954,8 @@ export const translations: Record<'zh' | 'en', TranslationDict> = {
     statusModel: 'Model',
     hotkeyLabel: 'Shortcut',
     captureFrameHint: 'Drag to frame the area you want to understand',
+    heroHeadline: 'Capture. Translate. Understand.',
+    heroSubline: 'Frame any region on your screen — AI translates and explains instantly',
     copied: 'Copied',
     copyFailed: 'Copy failed',
     ollamaLocal: 'Ollama (Local)',

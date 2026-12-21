@@ -34,11 +34,11 @@ const OfficialPresets: React.FC<{
           return (
             <div
               key={p.mode}
-              className="rounded-card border px-4 py-3.5 space-y-2.5"
+              className="lift rounded-card border px-4 py-3.5 space-y-2.5"
               style={{
                 backgroundColor: theme.card,
-                borderColor: active ? tint(theme.primary, theme.card, 0.4) : theme.hairline,
-                boxShadow: active ? `0 0 0 3px ${tint(theme.primary, theme.card, 0.88)}` : undefined,
+                borderColor: active ? tint(theme.primary, theme.card, 0.45) : theme.hairline,
+                boxShadow: active ? `0 0 0 3px ${tint(theme.primary, theme.card, 0.9)}, 0 10px 24px -20px rgba(0,0,0,0.3)` : `0 1px 2px ${theme.hairline}`,
               }}
             >
               <div className="flex items-center gap-2">
